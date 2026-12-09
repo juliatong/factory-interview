@@ -1,0 +1,21 @@
+# Dependencies and build output
+node_modules/
+dist/
+build/
+.venv/
+__pycache__/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.local.json
+
+# Logs
+logs/
+*.log
+
+# OS and editor files
+.DS_Store
+.idea/
+.vscode/
