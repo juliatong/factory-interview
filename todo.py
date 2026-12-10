@@ -47,8 +47,8 @@ def list_items() -> list[dict]:
 
 def search(text: str) -> list[dict]:
     """Return the items whose text contains `text`, ignoring case, in id order."""
-    needle = text.lower()
-    return [item for item in list_items() if needle in item["text"].lower()]
+    needle = text.casefold()
+    return [item for item in list_items() if needle in item["text"].casefold()]
 
 
 def done(item_id: int) -> None:
@@ -81,11 +81,6 @@ def clear() -> int:
     return removed
 
 
-def _format_item(item: dict) -> str:
-    mark = "x" if item["done"] else " "
-    return f"{item['id']}. [{mark}] {item['text']}"
-
-
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="todo.py")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -112,13 +107,15 @@ def main(argv: list[str] | None = None) -> int:
         if not items:
             print("No items.")
         for item in items:
-            print(_format_item(item))
+            mark = "x" if item["done"] else " "
+            print(f"{item['id']}. [{mark}] {item['text']}")
     elif args.command == "search":
         matches = search(" ".join(args.text))
         if not matches:
             print("No matching items.")
         for item in matches:
-            print(_format_item(item))
+            mark = "x" if item["done"] else " "
+            print(f"{item['id']}. [{mark}] {item['text']}")
     elif args.command == "delete":
         text = next((i["text"] for i in list_items() if i["id"] == args.id), None)
         try:

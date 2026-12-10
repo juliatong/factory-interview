@@ -278,6 +278,13 @@ class FunctionTests(TempDirTestCase):
         self.assertEqual([i["id"] for i in todo.search("Milk")], [1])
         self.assertEqual([i["id"] for i in todo.search("WALK THE")], [2])
 
+    def test_search_is_case_insensitive_for_non_ascii_text(self):
+        todo.add("Straße öffnen")
+        todo.add("Walk the dog")
+        self.assertEqual([i["id"] for i in todo.search("STRASSE")], [1])
+        self.assertEqual([i["id"] for i in todo.search("strasse ÖFFNEN")], [1])
+        self.assertEqual([i["id"] for i in todo.search("straße")], [1])
+
     def test_search_matches_a_substring_anywhere_in_the_text(self):
         todo.add("Buy milk")
         todo.add("Milkshake recipe")
