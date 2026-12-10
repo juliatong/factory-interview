@@ -56,6 +56,17 @@ def done(item_id: int) -> None:
     raise KeyError(item_id)
 
 
+def undone(item_id: int) -> None:
+    """Mark an item not done. Raise KeyError if no item has this id."""
+    items = _load()
+    for item in items:
+        if item["id"] == item_id:
+            item["done"] = False
+            _save(items)
+            return
+    raise KeyError(item_id)
+
+
 def delete(item_id: int) -> None:
     """Remove an item. Raise KeyError if no item has this id."""
     items = _load()
@@ -90,6 +101,8 @@ def _build_parser() -> argparse.ArgumentParser:
     commands.add_parser("list", help="list all items")
     done_parser = commands.add_parser("done", help="mark an item done")
     done_parser.add_argument("id", type=int)
+    undone_parser = commands.add_parser("undone", help="mark an item not done")
+    undone_parser.add_argument("id", type=int)
     delete_parser = commands.add_parser("delete", help="delete an item")
     delete_parser.add_argument("id", type=int)
     commands.add_parser("clear", help="remove all done items")
@@ -109,6 +122,14 @@ def main(argv: list[str] | None = None) -> int:
         for item in items:
             mark = "x" if item["done"] else " "
             print(f"{item['id']}. [{mark}] {item['text']}")
+    elif args.command == "undone":
+        try:
+            undone(args.id)
+        except KeyError:
+            print(f"Error: no item with id {args.id}", file=sys.stderr)
+            return 1
+        text = next(i["text"] for i in list_items() if i["id"] == args.id)
+        print(f"Undone {args.id}: {text}")
     elif args.command == "delete":
         text = next((i["text"] for i in list_items() if i["id"] == args.id), None)
         try:
