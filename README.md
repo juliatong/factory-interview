@@ -61,5 +61,3 @@ From the repository root:
 ```
 python3 -m unittest discover -s tests
 ```
-
-Made with love by agents.
