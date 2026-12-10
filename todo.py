@@ -59,12 +59,13 @@ def done(item_id: int) -> None:
 def edit(item_id: int, text: str) -> None:
     """Replace an item's text, keeping its id and done state.
 
+    Leading and trailing whitespace is trimmed from the new text.
     Raise KeyError if no item has this id.
     """
     items = _load()
     for item in items:
         if item["id"] == item_id:
-            item["text"] = text
+            item["text"] = text.strip()
             _save(items)
             return
     raise KeyError(item_id)
@@ -119,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
             mark = "x" if item["done"] else " "
             print(f"{item['id']}. [{mark}] {item['text']}")
     elif args.command == "edit":
-        text = " ".join(args.text)
+        text = " ".join(args.text).strip()
         try:
             edit(args.id, text)
         except KeyError:

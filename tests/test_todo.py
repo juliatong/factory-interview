@@ -160,6 +160,17 @@ class FunctionTests(TempDirTestCase):
             ],
         )
 
+    def test_edit_trims_leading_and_trailing_spaces(self):
+        todo.add("Buy milk")
+        todo.edit(1, "   Buy oat milk  ")
+        self.assertEqual(todo.list_items()[0]["text"], "Buy oat milk")
+        self.assertEqual(self.read_json()[0]["text"], "Buy oat milk")
+
+    def test_edit_keeps_spaces_inside_the_text(self):
+        todo.add("Buy milk")
+        todo.edit(1, "  Buy   oat milk ")
+        self.assertEqual(todo.list_items()[0]["text"], "Buy   oat milk")
+
     def test_edit_keeps_done_state(self):
         todo.add("Buy milk")
         todo.add("Walk the dog")
@@ -382,6 +393,19 @@ class CliTests(TempDirTestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "Edited 1: Buy oat milk\n")
         self.assertEqual(todo.list_items()[0]["text"], "Buy oat milk")
+
+    def test_edit_trims_leading_and_trailing_spaces_in_output_and_file(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("edit", "1", "   Buy oat milk  ")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "Edited 1: Buy oat milk\n")
+        self.assertEqual(self.read_json()[0]["text"], "Buy oat milk")
+
+    def test_edit_trims_spaces_around_unquoted_words(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("edit", "1", " Buy", "oat", "milk ")
+        self.assertEqual(result.stdout, "Edited 1: Buy oat milk\n")
+        self.assertEqual(self.read_json()[0]["text"], "Buy oat milk")
 
     def test_edit_keeps_done_state_and_does_not_mark_items_done(self):
         self.run_cli("add", "Buy milk")
