@@ -148,6 +148,48 @@ class FunctionTests(TempDirTestCase):
         with self.assertRaises(KeyError):
             todo.done(1)
 
+    def test_undone_marks_done_item_not_done(self):
+        todo.add("Buy milk")
+        todo.add("Walk the dog")
+        todo.done(1)
+        todo.done(2)
+        self.assertIsNone(todo.undone(1))
+        self.assertEqual(
+            todo.list_items(),
+            [
+                {"id": 1, "text": "Buy milk", "done": False},
+                {"id": 2, "text": "Walk the dog", "done": True},
+            ],
+        )
+
+    def test_undone_is_written_to_file(self):
+        todo.add("Buy milk")
+        todo.done(1)
+        todo.undone(1)
+        self.assertEqual(
+            self.read_json(), [{"id": 1, "text": "Buy milk", "done": False}]
+        )
+
+    def test_undone_on_already_not_done_item_is_noop(self):
+        todo.add("Buy milk")
+        before = todo.list_items()
+        self.assertIsNone(todo.undone(1))
+        self.assertEqual(todo.list_items(), before)
+        self.assertFalse(before[0]["done"])
+
+    def test_undone_unknown_id_raises_key_error_and_changes_nothing(self):
+        todo.add("Buy milk")
+        todo.done(1)
+        with self.assertRaises(KeyError):
+            todo.undone(5)
+        self.assertEqual(
+            todo.list_items(), [{"id": 1, "text": "Buy milk", "done": True}]
+        )
+
+    def test_undone_on_empty_list_raises_key_error(self):
+        with self.assertRaises(KeyError):
+            todo.undone(1)
+
     def test_delete_removes_item_and_keeps_others(self):
         todo.add("Buy milk")
         todo.add("Walk the dog")
@@ -385,6 +427,47 @@ class CliTests(TempDirTestCase):
         self.assertEqual(result.stderr.strip(), "Error: no item with id 5")
         self.assertEqual(result.stdout, "")
 
+    def test_undone_prints_undone_line_and_marks_item_not_done(self):
+        self.run_cli("add", "Buy milk")
+        self.run_cli("add", "Walk the dog")
+        self.run_cli("done", "1")
+        self.run_cli("done", "2")
+        result = self.run_cli("undone", "1")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "Undone 1: Buy milk\n")
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(
+            self.run_cli("list").stdout.splitlines(),
+            ["1. [ ] Buy milk", "2. [x] Walk the dog"],
+        )
+
+    def test_undone_does_not_mark_item_done(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("undone", "1")
+        self.assertEqual(result.returncode, 0)
+        self.assertFalse(todo.list_items()[0]["done"])
+
+    def test_undone_on_already_not_done_item_prints_undone_line(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("undone", "1")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "Undone 1: Buy milk\n")
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(
+            todo.list_items(), [{"id": 1, "text": "Buy milk", "done": False}]
+        )
+
+    def test_undone_unknown_id_errors_on_stderr_with_exit_1(self):
+        self.run_cli("add", "Buy milk")
+        self.run_cli("done", "1")
+        result = self.run_cli("undone", "5")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stderr.strip(), "Error: no item with id 5")
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(
+            todo.list_items(), [{"id": 1, "text": "Buy milk", "done": True}]
+        )
+
     def test_delete_prints_deleted_line_and_removes_item(self):
         self.run_cli("add", "Buy milk")
         self.run_cli("add", "Walk the dog")
@@ -514,6 +597,12 @@ class CliTests(TempDirTestCase):
 
     def test_done_with_non_integer_id_is_usage_error(self):
         self.assert_usage_error("done", "abc")
+
+    def test_undone_without_id_is_usage_error(self):
+        self.assert_usage_error("undone")
+
+    def test_undone_with_non_integer_id_is_usage_error(self):
+        self.assert_usage_error("undone", "abc")
 
     def test_delete_without_id_is_usage_error(self):
         self.assert_usage_error("delete")
