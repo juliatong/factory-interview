@@ -27,8 +27,10 @@ $ python3 todo.py delete 1
 Deleted 1: Buy milk
 $ python3 todo.py list
 2. [ ] Walk the dog
+$ python3 todo.py edit 2 Walk the dog twice
+Edited 2: Walk the dog twice
 $ python3 todo.py done 2
-Done 2: Walk the dog
+Done 2: Walk the dog twice
 $ python3 todo.py clear
 Cleared 1 item(s)
 $ python3 todo.py list
@@ -38,6 +40,7 @@ No items.
 - `add` takes the item text. Several unquoted words are joined with single spaces.
 - `list` prints one line per item, in id order. With no items it prints `No items.`
 - `done` marks an item done. Marking an item that is already done changes nothing.
+- `edit` replaces the text of an item and prints `Edited <id>: <text>`. Several unquoted words are joined with single spaces. The item keeps its id and whether it is done.
 - `delete` removes an item, whether or not it is done, and prints `Deleted <id>: <text>`.
 - `clear` removes all done items and prints `Cleared N item(s)`. The text `item(s)` is literal, so it is the same for 0, 1, or more. Items that are not done stay, and keep their ids.
 
@@ -49,7 +52,7 @@ Items are saved in `todo.json` in the current directory. The file is created the
 
 ## Errors
 
-- Unknown id (for example `python3 todo.py done 5` or `python3 todo.py delete 5`): prints `Error: no item with id 5` to stderr and exits with status 1.
+- Unknown id (for example `python3 todo.py done 5`, `python3 todo.py edit 5 New text`, or `python3 todo.py delete 5`): prints `Error: no item with id 5` to stderr and exits with status 1.
 - Missing or unknown command, missing text, or an id that is not an integer: prints a usage message to stderr and exits with status 2.
 
 ## Use from Python
@@ -59,6 +62,7 @@ Items are saved in `todo.json` in the current directory. The file is created the
 - `add(text)` returns the new id.
 - `list_items()` returns a list of `{"id": int, "text": str, "done": bool}` dicts.
 - `done(item_id)` returns `None` and raises `KeyError` if the id is not found.
+- `edit(item_id, text)` replaces the item's text, keeps its id and done state, returns `None`, and raises `KeyError` if the id is not found.
 - `delete(item_id)` removes the item, returns `None`, and raises `KeyError` if the id is not found.
 - `clear()` removes all done items and returns how many were removed.
 
