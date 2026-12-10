@@ -56,6 +56,16 @@ def done(item_id: int) -> None:
     raise KeyError(item_id)
 
 
+def clear() -> int:
+    """Remove all done items and return how many were removed."""
+    items = _load()
+    kept = [item for item in items if not item["done"]]
+    removed = len(items) - len(kept)
+    if removed:
+        _save(kept)
+    return removed
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="todo.py")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -64,6 +74,7 @@ def _build_parser() -> argparse.ArgumentParser:
     commands.add_parser("list", help="list all items")
     done_parser = commands.add_parser("done", help="mark an item done")
     done_parser.add_argument("id", type=int)
+    commands.add_parser("clear", help="remove all done items")
     return parser
 
 
@@ -79,6 +90,8 @@ def main(argv: list[str] | None = None) -> int:
         for item in items:
             mark = "x" if item["done"] else " "
             print(f"{item['id']}. [{mark}] {item['text']}")
+    elif args.command == "clear":
+        print(f"Cleared {clear()} item(s)")
     else:
         try:
             done(args.id)
