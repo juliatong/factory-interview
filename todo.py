@@ -59,13 +59,17 @@ def done(item_id: int) -> None:
 def edit(item_id: int, text: str) -> None:
     """Replace an item's text, keeping its id and done state.
 
-    Leading and trailing whitespace is trimmed from the new text.
-    Raise KeyError if no item has this id.
+    Leading and trailing whitespace is trimmed from the new text. Raise
+    ValueError if nothing is left after trimming, and KeyError if no item
+    has this id. The item is unchanged when either is raised.
     """
+    text = text.strip()
+    if not text:
+        raise ValueError("text must not be empty")
     items = _load()
     for item in items:
         if item["id"] == item_id:
-            item["text"] = text.strip()
+            item["text"] = text
             _save(items)
             return
     raise KeyError(item_id)
@@ -90,6 +94,16 @@ def clear() -> int:
     return removed
 
 
+class _NonEmptyText(argparse.Action):
+    """Join the words into one trimmed text and reject it if it is empty."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        text = " ".join(values).strip()
+        if not text:
+            parser.error("text must not be empty")
+        setattr(namespace, self.dest, text)
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="todo.py")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -100,7 +114,7 @@ def _build_parser() -> argparse.ArgumentParser:
     done_parser.add_argument("id", type=int)
     edit_parser = commands.add_parser("edit", help="replace an item's text")
     edit_parser.add_argument("id", type=int)
-    edit_parser.add_argument("text", nargs="+")
+    edit_parser.add_argument("text", nargs="+", action=_NonEmptyText)
     delete_parser = commands.add_parser("delete", help="delete an item")
     delete_parser.add_argument("id", type=int)
     commands.add_parser("clear", help="remove all done items")
@@ -120,13 +134,12 @@ def main(argv: list[str] | None = None) -> int:
             mark = "x" if item["done"] else " "
             print(f"{item['id']}. [{mark}] {item['text']}")
     elif args.command == "edit":
-        text = " ".join(args.text).strip()
         try:
-            edit(args.id, text)
+            edit(args.id, args.text)
         except KeyError:
             print(f"Error: no item with id {args.id}", file=sys.stderr)
             return 1
-        print(f"Edited {args.id}: {text}")
+        print(f"Edited {args.id}: {args.text}")
     elif args.command == "delete":
         text = next((i["text"] for i in list_items() if i["id"] == args.id), None)
         try:

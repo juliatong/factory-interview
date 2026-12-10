@@ -211,6 +211,19 @@ class FunctionTests(TempDirTestCase):
             todo.list_items(), [{"id": 1, "text": "Buy milk", "done": False}]
         )
 
+    def test_edit_empty_or_whitespace_only_text_raises_value_error(self):
+        todo.add("Buy milk")
+        todo.done(1)
+        before = self.read_json()
+        for text in ["", "   ", "\t", "\n", " \t\n "]:
+            with self.subTest(text=text):
+                with self.assertRaises(ValueError):
+                    todo.edit(1, text)
+                self.assertEqual(self.read_json(), before)
+        self.assertEqual(
+            todo.list_items(), [{"id": 1, "text": "Buy milk", "done": True}]
+        )
+
     def test_edit_on_empty_list_raises_key_error(self):
         with self.assertRaises(KeyError):
             todo.edit(1, "Buy milk")
@@ -548,6 +561,32 @@ class CliTests(TempDirTestCase):
         self.assertEqual(
             todo.list_items(), [{"id": 1, "text": "Buy milk", "done": False}]
         )
+
+    def test_edit_with_empty_text_is_usage_error(self):
+        self.run_cli("add", "Buy milk")
+        self.assert_usage_error("edit", "1", "")
+        self.assertEqual(
+            todo.list_items(), [{"id": 1, "text": "Buy milk", "done": False}]
+        )
+
+    def test_edit_with_whitespace_only_text_is_usage_error(self):
+        self.run_cli("add", "Buy milk")
+        self.assert_usage_error("edit", "1", "   ")
+        self.assert_usage_error("edit", "1", "\t\n")
+        self.assert_usage_error("edit", "1", " ", "\t", "  ")
+        self.assertEqual(
+            todo.list_items(), [{"id": 1, "text": "Buy milk", "done": False}]
+        )
+
+    def test_edit_with_empty_text_shows_edit_usage_and_exits_2(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("edit", "1", "  ")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("usage: todo.py edit", result.stderr)
+        self.assertIn("text must not be empty", result.stderr)
+
+    def test_edit_with_empty_text_for_unknown_id_is_usage_error(self):
+        self.assert_usage_error("edit", "5", "  ")
 
     def test_delete_without_id_is_usage_error(self):
         self.assert_usage_error("delete")
