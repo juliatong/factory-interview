@@ -261,6 +261,37 @@ class FunctionTests(TempDirTestCase):
         todo.clear()
         self.assertEqual(todo.add("Call mum"), 3)
 
+    def test_count_missing_file_is_zero_and_creates_no_file(self):
+        self.assertEqual(todo.count(), (0, 0))
+        self.assertFalse(os.path.exists("todo.json"))
+
+    def test_count_with_only_open_items(self):
+        todo.add("Buy milk")
+        todo.add("Walk the dog")
+        self.assertEqual(todo.count(), (2, 0))
+
+    def test_count_with_only_done_items(self):
+        todo.add("Buy milk")
+        todo.add("Walk the dog")
+        todo.done(1)
+        todo.done(2)
+        self.assertEqual(todo.count(), (0, 2))
+
+    def test_count_returns_open_then_done(self):
+        todo.add("Buy milk")
+        todo.add("Walk the dog")
+        todo.add("Write report")
+        todo.done(1)
+        todo.done(3)
+        self.assertEqual(todo.count(), (2, 1))
+
+    def test_count_does_not_change_the_file(self):
+        todo.add("Buy milk")
+        todo.done(1)
+        before = self.read_json()
+        todo.count()
+        self.assertEqual(self.read_json(), before)
+
 
 class CliTests(TempDirTestCase):
     def run_cli(self, *args):
@@ -376,6 +407,21 @@ class CliTests(TempDirTestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "Cleared 1 item(s)\n")
 
+    def test_count_prints_open_and_done_counts(self):
+        self.run_cli("add", "Buy milk")
+        self.run_cli("add", "Walk the dog")
+        self.run_cli("add", "Write report")
+        self.run_cli("done", "2")
+        result = self.run_cli("count")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "2 open, 1 done\n")
+        self.assertEqual(result.stderr, "")
+
+    def test_count_on_empty_list_prints_zeros(self):
+        result = self.run_cli("count")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "0 open, 0 done\n")
+
     def assert_usage_error(self, *args):
         result = self.run_cli(*args)
         self.assertEqual(result.returncode, 2, result.stderr)
@@ -405,6 +451,9 @@ class CliTests(TempDirTestCase):
 
     def test_clear_with_extra_argument_is_usage_error(self):
         self.assert_usage_error("clear", "1")
+
+    def test_count_with_extra_argument_is_usage_error(self):
+        self.assert_usage_error("count", "1")
 
 
 if __name__ == "__main__":

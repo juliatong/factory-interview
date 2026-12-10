@@ -40,6 +40,7 @@ No items.
 - `done` marks an item done. Marking an item that is already done changes nothing.
 - `delete` removes an item, whether or not it is done, and prints `Deleted <id>: <text>`.
 - `clear` removes all done items and prints `Cleared N item(s)`. The text `item(s)` is literal, so it is the same for 0, 1, or more. Items that are not done stay, and keep their ids.
+- `count` prints `N open, M done`, for example `2 open, 1 done`. With no items it prints `0 open, 0 done`.
 
 Ids start at 1. A new item gets the highest existing id plus 1. Deleting the item with the highest id frees that id, so the next new item gets it again.
 

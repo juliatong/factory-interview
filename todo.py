@@ -75,6 +75,13 @@ def clear() -> int:
     return removed
 
 
+def count() -> tuple[int, int]:
+    """Return (open, done): how many items are not done and how many are."""
+    items = _load()
+    done_count = sum(1 for item in items if item["done"])
+    return len(items) - done_count, done_count
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="todo.py")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -86,6 +93,7 @@ def _build_parser() -> argparse.ArgumentParser:
     delete_parser = commands.add_parser("delete", help="delete an item")
     delete_parser.add_argument("id", type=int)
     commands.add_parser("clear", help="remove all done items")
+    commands.add_parser("count", help="count open and done items")
     return parser
 
 
@@ -111,6 +119,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Deleted {args.id}: {text}")
     elif args.command == "clear":
         print(f"Cleared {clear()} item(s)")
+    elif args.command == "count":
+        open_count, done_count = count()
+        print(f"{open_count} open, {done_count} done")
     else:
         try:
             done(args.id)
