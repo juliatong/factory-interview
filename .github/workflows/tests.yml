@@ -7,8 +7,10 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # ubuntu-latest (26.04) has no Python 3.9 build in setup-python.
+    runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         # 3.9 matches the python3 that ships with macOS.
         python-version: ["3.9", "3.12"]
