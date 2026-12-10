@@ -1,0 +1,94 @@
+"""A tiny to-do list: functions plus a command-line interface."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+FILENAME = "todo.json"
+
+
+def _path() -> str:
+    return os.path.join(os.getcwd(), FILENAME)
+
+
+def _load() -> list[dict]:
+    try:
+        with open(_path(), encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return []
+
+
+def _save(items: list[dict]) -> None:
+    with open(_path(), "w", encoding="utf-8") as f:
+        json.dump(items, f, indent=2)
+
+
+def add(text: str) -> int:
+    """Add an item and return its new id (highest existing id + 1, starting at 1)."""
+    items = _load()
+    new_id = max((item["id"] for item in items), default=0) + 1
+    items.append({"id": new_id, "text": text, "done": False})
+    _save(items)
+    return new_id
+
+
+def list_items() -> list[dict]:
+    """Return all items in id order as {"id", "text", "done"} dicts."""
+    items = sorted(_load(), key=lambda item: item["id"])
+    return [
+        {"id": item["id"], "text": item["text"], "done": bool(item["done"])}
+        for item in items
+    ]
+
+
+def done(item_id: int) -> None:
+    """Mark an item done. Raise KeyError if no item has this id."""
+    items = _load()
+    for item in items:
+        if item["id"] == item_id:
+            item["done"] = True
+            _save(items)
+            return
+    raise KeyError(item_id)
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="todo.py")
+    commands = parser.add_subparsers(dest="command", required=True)
+    add_parser = commands.add_parser("add", help="add an item")
+    add_parser.add_argument("text", nargs="+")
+    commands.add_parser("list", help="list all items")
+    done_parser = commands.add_parser("done", help="mark an item done")
+    done_parser.add_argument("id", type=int)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _build_parser().parse_args(argv)
+    if args.command == "add":
+        text = " ".join(args.text)
+        print(f"Added {add(text)}: {text}")
+    elif args.command == "list":
+        items = list_items()
+        if not items:
+            print("No items.")
+        for item in items:
+            mark = "x" if item["done"] else " "
+            print(f"{item['id']}. [{mark}] {item['text']}")
+    else:
+        try:
+            done(args.id)
+        except KeyError:
+            print(f"Error: no item with id {args.id}", file=sys.stderr)
+            return 1
+        text = next(i["text"] for i in list_items() if i["id"] == args.id)
+        print(f"Done {args.id}: {text}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
