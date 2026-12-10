@@ -33,6 +33,14 @@ $ python3 todo.py clear
 Cleared 1 item(s)
 $ python3 todo.py list
 No items.
+$ python3 todo.py add Buy oat milk
+Added 1: Buy oat milk
+$ python3 todo.py add Walk the dog
+Added 2: Walk the dog
+$ python3 todo.py search MILK
+1. [ ] Buy oat milk
+$ python3 todo.py search cat
+No matching items.
 ```
 
 - `add` takes the item text. Several unquoted words are joined with single spaces.
@@ -40,6 +48,7 @@ No items.
 - `done` marks an item done. Marking an item that is already done changes nothing.
 - `delete` removes an item, whether or not it is done, and prints `Deleted <id>: <text>`.
 - `clear` removes all done items and prints `Cleared N item(s)`. The text `item(s)` is literal, so it is the same for 0, 1, or more. Items that are not done stay, and keep their ids.
+- `search` takes the text to look for and prints the items whose text contains it, ignoring case. Several unquoted words are joined with single spaces. Matches use the same format as `list`, in id order. With no matches it prints `No matching items.` Searching never changes any item.
 
 Ids start at 1. A new item gets the highest existing id plus 1. Deleting the item with the highest id frees that id, so the next new item gets it again.
 
@@ -61,6 +70,7 @@ Items are saved in `todo.json` in the current directory. The file is created the
 - `done(item_id)` returns `None` and raises `KeyError` if the id is not found.
 - `delete(item_id)` removes the item, returns `None`, and raises `KeyError` if the id is not found.
 - `clear()` removes all done items and returns how many were removed.
+- `search(text)` returns the items whose text contains `text`, ignoring case, as a list of dicts in the same shape and order as `list_items()`.
 
 ## Tests
 

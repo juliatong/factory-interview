@@ -261,6 +261,66 @@ class FunctionTests(TempDirTestCase):
         todo.clear()
         self.assertEqual(todo.add("Call mum"), 3)
 
+    def test_search_returns_matching_items_in_list_items_shape(self):
+        todo.add("Buy milk")
+        todo.add("Walk the dog")
+        todo.done(2)
+        matches = todo.search("dog")
+        self.assertEqual(matches, [{"id": 2, "text": "Walk the dog", "done": True}])
+        for item in matches:
+            self.assertEqual(set(item.keys()), {"id", "text", "done"})
+            self.assertIs(type(item["done"]), bool)
+
+    def test_search_is_case_insensitive(self):
+        todo.add("Buy MILK")
+        todo.add("Walk the dog")
+        self.assertEqual([i["id"] for i in todo.search("milk")], [1])
+        self.assertEqual([i["id"] for i in todo.search("Milk")], [1])
+        self.assertEqual([i["id"] for i in todo.search("WALK THE")], [2])
+
+    def test_search_matches_a_substring_anywhere_in_the_text(self):
+        todo.add("Buy milk")
+        todo.add("Milkshake recipe")
+        todo.add("Walk the dog")
+        self.assertEqual([i["id"] for i in todo.search("ilk")], [1, 2])
+        self.assertEqual([i["id"] for i in todo.search("y mi")], [1])
+        self.assertEqual([i["id"] for i in todo.search("Buy milk")], [1])
+
+    def test_search_returns_matches_in_id_order(self):
+        self.write_json(
+            [
+                {"id": 3, "text": "milk c", "done": False},
+                {"id": 1, "text": "milk a", "done": True},
+                {"id": 2, "text": "tea", "done": False},
+                {"id": 4, "text": "milk d", "done": False},
+            ]
+        )
+        self.assertEqual([i["id"] for i in todo.search("milk")], [1, 3, 4])
+
+    def test_search_with_no_matches_returns_empty_list(self):
+        todo.add("Buy milk")
+        self.assertEqual(todo.search("dog"), [])
+
+    def test_search_missing_file_returns_empty_list_and_creates_no_file(self):
+        self.assertEqual(todo.search("milk"), [])
+        self.assertFalse(os.path.exists("todo.json"))
+
+    def test_search_does_not_change_any_item(self):
+        todo.add("Buy milk")
+        todo.add("Walk the dog")
+        todo.done(1)
+        before = self.read_json()
+        todo.search("milk")
+        todo.search("nothing")
+        self.assertEqual(self.read_json(), before)
+        self.assertEqual(
+            todo.list_items(),
+            [
+                {"id": 1, "text": "Buy milk", "done": True},
+                {"id": 2, "text": "Walk the dog", "done": False},
+            ],
+        )
+
 
 class CliTests(TempDirTestCase):
     def run_cli(self, *args):
@@ -376,6 +436,57 @@ class CliTests(TempDirTestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "Cleared 1 item(s)\n")
 
+    def test_search_prints_matches_in_list_format(self):
+        self.run_cli("add", "Buy milk")
+        self.run_cli("add", "Walk the dog")
+        self.run_cli("add", "Buy more MILK")
+        self.run_cli("done", "3")
+        result = self.run_cli("search", "milk")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "1. [ ] Buy milk\n3. [x] Buy more MILK\n")
+        self.assertEqual(result.stderr, "")
+
+    def test_search_prints_done_match_like_list(self):
+        self.run_cli("add", "Buy milk")
+        self.run_cli("add", "Walk the dog")
+        self.run_cli("done", "2")
+        result = self.run_cli("search", "DOG")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "2. [x] Walk the dog\n")
+
+    def test_search_with_no_matches_prints_message(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("search", "dog")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "No matching items.\n")
+        self.assertEqual(result.stderr, "")
+
+    def test_search_with_no_items_prints_message(self):
+        result = self.run_cli("search", "milk")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "No matching items.\n")
+
+    def test_search_joins_unquoted_words_with_single_spaces(self):
+        self.run_cli("add", "Walk the dog")
+        self.run_cli("add", "Walk dog")
+        result = self.run_cli("search", "walk", "the", "dog")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "1. [ ] Walk the dog\n")
+
+    def test_search_does_not_change_any_item(self):
+        self.run_cli("add", "Buy milk")
+        self.run_cli("add", "Walk the dog")
+        self.run_cli("done", "2")
+        before = self.read_json()
+        self.run_cli("search", "milk")
+        self.run_cli("search", "dog")
+        self.run_cli("search", "nothing")
+        self.assertEqual(self.read_json(), before)
+        self.assertEqual(
+            self.run_cli("list").stdout.splitlines(),
+            ["1. [ ] Buy milk", "2. [x] Walk the dog"],
+        )
+
     def assert_usage_error(self, *args):
         result = self.run_cli(*args)
         self.assertEqual(result.returncode, 2, result.stderr)
@@ -405,6 +516,9 @@ class CliTests(TempDirTestCase):
 
     def test_clear_with_extra_argument_is_usage_error(self):
         self.assert_usage_error("clear", "1")
+
+    def test_search_without_text_is_usage_error(self):
+        self.assert_usage_error("search")
 
 
 if __name__ == "__main__":

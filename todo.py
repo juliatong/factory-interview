@@ -45,6 +45,12 @@ def list_items() -> list[dict]:
     ]
 
 
+def search(text: str) -> list[dict]:
+    """Return the items whose text contains `text`, ignoring case, in id order."""
+    needle = text.lower()
+    return [item for item in list_items() if needle in item["text"].lower()]
+
+
 def done(item_id: int) -> None:
     """Mark an item done. Raise KeyError if no item has this id."""
     items = _load()
@@ -75,6 +81,11 @@ def clear() -> int:
     return removed
 
 
+def _format_item(item: dict) -> str:
+    mark = "x" if item["done"] else " "
+    return f"{item['id']}. [{mark}] {item['text']}"
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="todo.py")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -86,6 +97,8 @@ def _build_parser() -> argparse.ArgumentParser:
     delete_parser = commands.add_parser("delete", help="delete an item")
     delete_parser.add_argument("id", type=int)
     commands.add_parser("clear", help="remove all done items")
+    search_parser = commands.add_parser("search", help="find items by text")
+    search_parser.add_argument("text", nargs="+")
     return parser
 
 
@@ -99,8 +112,13 @@ def main(argv: list[str] | None = None) -> int:
         if not items:
             print("No items.")
         for item in items:
-            mark = "x" if item["done"] else " "
-            print(f"{item['id']}. [{mark}] {item['text']}")
+            print(_format_item(item))
+    elif args.command == "search":
+        matches = search(" ".join(args.text))
+        if not matches:
+            print("No matching items.")
+        for item in matches:
+            print(_format_item(item))
     elif args.command == "delete":
         text = next((i["text"] for i in list_items() if i["id"] == args.id), None)
         try:
