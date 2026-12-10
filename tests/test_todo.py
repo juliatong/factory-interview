@@ -148,6 +148,72 @@ class FunctionTests(TempDirTestCase):
         with self.assertRaises(KeyError):
             todo.done(1)
 
+    def test_delete_removes_item_and_keeps_others(self):
+        todo.add("Buy milk")
+        todo.add("Walk the dog")
+        todo.add("Write code")
+        self.assertIsNone(todo.delete(2))
+        self.assertEqual(
+            todo.list_items(),
+            [
+                {"id": 1, "text": "Buy milk", "done": False},
+                {"id": 3, "text": "Write code", "done": False},
+            ],
+        )
+
+    def test_delete_removes_done_item(self):
+        todo.add("Buy milk")
+        todo.add("Walk the dog")
+        todo.done(1)
+        todo.delete(1)
+        self.assertEqual(
+            todo.list_items(), [{"id": 2, "text": "Walk the dog", "done": False}]
+        )
+
+    def test_delete_is_written_to_file(self):
+        todo.add("Buy milk")
+        todo.add("Walk the dog")
+        todo.delete(1)
+        self.assertEqual(
+            self.read_json(), [{"id": 2, "text": "Walk the dog", "done": False}]
+        )
+
+    def test_delete_last_item_leaves_empty_list(self):
+        todo.add("Buy milk")
+        todo.delete(1)
+        self.assertEqual(todo.list_items(), [])
+        self.assertEqual(self.read_json(), [])
+
+    def test_delete_unknown_id_raises_key_error_and_changes_nothing(self):
+        todo.add("Buy milk")
+        with self.assertRaises(KeyError):
+            todo.delete(5)
+        self.assertEqual(
+            todo.list_items(), [{"id": 1, "text": "Buy milk", "done": False}]
+        )
+
+    def test_delete_on_empty_list_raises_key_error(self):
+        with self.assertRaises(KeyError):
+            todo.delete(1)
+
+    def test_delete_twice_raises_key_error(self):
+        todo.add("Buy milk")
+        todo.delete(1)
+        with self.assertRaises(KeyError):
+            todo.delete(1)
+
+    def test_new_id_after_deleting_highest_reuses_it(self):
+        todo.add("Buy milk")
+        todo.add("Walk the dog")
+        todo.delete(2)
+        self.assertEqual(todo.add("Write code"), 2)
+
+    def test_new_id_after_deleting_lower_id_is_highest_plus_one(self):
+        todo.add("Buy milk")
+        todo.add("Walk the dog")
+        todo.delete(1)
+        self.assertEqual(todo.add("Write code"), 3)
+
     def test_clear_removes_done_items_and_returns_count(self):
         todo.add("Buy milk")
         todo.add("Walk the dog")
@@ -252,6 +318,39 @@ class CliTests(TempDirTestCase):
         self.assertEqual(result.stderr.strip(), "Error: no item with id 5")
         self.assertEqual(result.stdout, "")
 
+    def test_delete_prints_deleted_line_and_removes_item(self):
+        self.run_cli("add", "Buy milk")
+        self.run_cli("add", "Walk the dog")
+        result = self.run_cli("delete", "1")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "Deleted 1: Buy milk\n")
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(
+            self.run_cli("list").stdout.splitlines(), ["2. [ ] Walk the dog"]
+        )
+
+    def test_delete_last_item_then_list_is_empty(self):
+        self.run_cli("add", "Buy milk")
+        self.run_cli("delete", "1")
+        self.assertEqual(self.run_cli("list").stdout, "No items.\n")
+
+    def test_delete_unknown_id_errors_on_stderr_with_exit_1(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("delete", "5")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stderr.strip(), "Error: no item with id 5")
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(
+            todo.list_items(), [{"id": 1, "text": "Buy milk", "done": False}]
+        )
+
+    def test_delete_already_deleted_id_errors_with_exit_1(self):
+        self.run_cli("add", "Buy milk")
+        self.run_cli("delete", "1")
+        result = self.run_cli("delete", "1")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stderr.strip(), "Error: no item with id 1")
+
     def test_clear_prints_cleared_count(self):
         self.run_cli("add", "Buy milk")
         self.run_cli("add", "Walk the dog")
@@ -297,6 +396,12 @@ class CliTests(TempDirTestCase):
 
     def test_done_with_non_integer_id_is_usage_error(self):
         self.assert_usage_error("done", "abc")
+
+    def test_delete_without_id_is_usage_error(self):
+        self.assert_usage_error("delete")
+
+    def test_delete_with_non_integer_id_is_usage_error(self):
+        self.assert_usage_error("delete", "abc")
 
     def test_clear_with_extra_argument_is_usage_error(self):
         self.assert_usage_error("clear", "1")

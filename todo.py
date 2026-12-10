@@ -56,6 +56,15 @@ def done(item_id: int) -> None:
     raise KeyError(item_id)
 
 
+def delete(item_id: int) -> None:
+    """Remove an item. Raise KeyError if no item has this id."""
+    items = _load()
+    remaining = [item for item in items if item["id"] != item_id]
+    if len(remaining) == len(items):
+        raise KeyError(item_id)
+    _save(remaining)
+
+
 def clear() -> int:
     """Remove all done items and return how many were removed."""
     items = _load()
@@ -74,6 +83,8 @@ def _build_parser() -> argparse.ArgumentParser:
     commands.add_parser("list", help="list all items")
     done_parser = commands.add_parser("done", help="mark an item done")
     done_parser.add_argument("id", type=int)
+    delete_parser = commands.add_parser("delete", help="delete an item")
+    delete_parser.add_argument("id", type=int)
     commands.add_parser("clear", help="remove all done items")
     return parser
 
@@ -90,6 +101,14 @@ def main(argv: list[str] | None = None) -> int:
         for item in items:
             mark = "x" if item["done"] else " "
             print(f"{item['id']}. [{mark}] {item['text']}")
+    elif args.command == "delete":
+        text = next((i["text"] for i in list_items() if i["id"] == args.id), None)
+        try:
+            delete(args.id)
+        except KeyError:
+            print(f"Error: no item with id {args.id}", file=sys.stderr)
+            return 1
+        print(f"Deleted {args.id}: {text}")
     elif args.command == "clear":
         print(f"Cleared {clear()} item(s)")
     else:
