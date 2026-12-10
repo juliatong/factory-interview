@@ -1,46 +1,38 @@
 # Repository Guidelines
 
-This repository is new and has no code yet. Replace each `TODO` below once the project's stack and tooling are chosen, and keep this file current as conventions develop.
+A tiny to-do list CLI in Python 3, standard library only. Keep this file current as conventions develop.
 
 ## Project Structure & Module Organization
 
-Suggested layout (adjust to the chosen stack):
+- `todo.py`: the app, both the functions (`add`, `list_items`, `done`) and the CLI.
+- `tests/test_todo.py`: automated tests (`unittest`).
+- `README.md`: usage and how to run the tests.
 
-- `src/`: application source code, grouped by feature or module.
-- `tests/`: automated tests that mirror the `src/` layout (for example, `src/auth/login.*` is tested by `tests/auth/login.test.*`).
-- `assets/`: static files such as images, fixtures, and sample data.
-- `docs/`: design notes and longer documentation.
-
-TODO: Update this list to match the real directory tree.
+The app stores its data in `todo.json` in the current directory (gitignored).
 
 ## Build, Test, and Development Commands
 
-TODO: Replace these with the project's real commands.
+- Install: none. The app uses only the Python 3 standard library.
+- Run: `python3 todo.py <command>` (`add "text"`, `list`, `done <id>`).
+- Build: none.
+- Test: `python3 -m unittest discover -s tests`.
+- Lint: no linter is installed. Follow PEP 8.
 
-- `<install command>`: install dependencies.
-- `<dev command>`: run the project locally.
-- `<build command>`: produce a production build.
-- `<test command>`: run the full test suite.
-- `<lint command>`: run linters and formatters.
-
-Make sure each command works from the repository root.
+Run each command from the repository root.
 
 ## Coding Style & Naming Conventions
 
-- Follow the standard formatter and linter for the chosen language, and commit their config files to the repository.
-- Use the language's usual naming patterns (for example, `camelCase` functions and `PascalCase` types in TypeScript, `snake_case` in Python).
+- Follow PEP 8 with 4-space indentation.
+- Use `snake_case` for functions and variables and `PascalCase` for classes.
 - Keep functions small and modules focused on one responsibility.
 - Add comments only where the reason behind the code is not obvious.
-
-TODO: Name the formatter and linter, and record the indentation width.
 
 ## Testing Guidelines
 
 - Add or update tests with every behavior change.
 - Name test files after the module they cover.
-- Run the full suite and the linters before opening a pull request.
-
-TODO: Name the test framework and any coverage target.
+- Run the full suite before opening a pull request.
+- Use `unittest` from the standard library. Each test uses a temporary directory, so tests never touch a real `todo.json`.
 
 ## Commit & Pull Request Guidelines
 
