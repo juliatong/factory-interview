@@ -1,0 +1,231 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+import todo
+
+TODO_PY = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "todo.py"
+)
+
+
+class TempDirTestCase(unittest.TestCase):
+    def setUp(self):
+        original_cwd = os.getcwd()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.addCleanup(os.chdir, original_cwd)
+        self.tmpdir = os.path.realpath(tmp.name)
+        os.chdir(self.tmpdir)
+
+    def read_json(self):
+        with open(os.path.join(self.tmpdir, "todo.json")) as f:
+            return json.load(f)
+
+    def write_json(self, data):
+        with open(os.path.join(self.tmpdir, "todo.json"), "w") as f:
+            json.dump(data, f)
+
+
+class FunctionTests(TempDirTestCase):
+    def test_list_items_missing_file_is_empty(self):
+        self.assertEqual(todo.list_items(), [])
+        self.assertFalse(os.path.exists("todo.json"))
+
+    def test_add_returns_incrementing_ids(self):
+        self.assertEqual(todo.add("Buy milk"), 1)
+        self.assertEqual(todo.add("Walk the dog"), 2)
+
+    def test_add_creates_todo_json(self):
+        self.assertFalse(os.path.exists("todo.json"))
+        todo.add("Buy milk")
+        self.assertTrue(os.path.exists(os.path.join(self.tmpdir, "todo.json")))
+
+    def test_stored_format_is_json_list_of_objects(self):
+        todo.add("Buy milk")
+        self.assertEqual(
+            self.read_json(), [{"id": 1, "text": "Buy milk", "done": False}]
+        )
+
+    def test_list_items_returns_dicts_with_exact_keys(self):
+        todo.add("Buy milk")
+        todo.add("Walk the dog")
+        items = todo.list_items()
+        self.assertEqual(
+            items,
+            [
+                {"id": 1, "text": "Buy milk", "done": False},
+                {"id": 2, "text": "Walk the dog", "done": False},
+            ],
+        )
+        for item in items:
+            self.assertEqual(set(item.keys()), {"id", "text", "done"})
+            self.assertIs(type(item["done"]), bool)
+
+    def test_list_items_in_id_order(self):
+        self.write_json(
+            [
+                {"id": 3, "text": "c", "done": False},
+                {"id": 1, "text": "a", "done": False},
+                {"id": 2, "text": "b", "done": True},
+            ]
+        )
+        self.assertEqual([i["id"] for i in todo.list_items()], [1, 2, 3])
+
+    def test_new_id_is_highest_existing_plus_one(self):
+        self.write_json(
+            [
+                {"id": 1, "text": "a", "done": False},
+                {"id": 5, "text": "b", "done": False},
+            ]
+        )
+        self.assertEqual(todo.add("c"), 6)
+
+    def test_persistence_reads_from_file_on_every_call(self):
+        todo.add("Buy milk")
+        self.write_json(
+            [
+                {"id": 1, "text": "Buy milk", "done": False},
+                {"id": 2, "text": "Edited externally", "done": True},
+            ]
+        )
+        self.assertEqual(
+            todo.list_items(),
+            [
+                {"id": 1, "text": "Buy milk", "done": False},
+                {"id": 2, "text": "Edited externally", "done": True},
+            ],
+        )
+        self.assertEqual(todo.add("Next"), 3)
+
+    def test_changes_are_written_to_file(self):
+        todo.add("Buy milk")
+        todo.add("Walk the dog")
+        todo.done(2)
+        self.assertEqual(
+            self.read_json(),
+            [
+                {"id": 1, "text": "Buy milk", "done": False},
+                {"id": 2, "text": "Walk the dog", "done": True},
+            ],
+        )
+
+    def test_todo_json_resolved_against_cwd_at_call_time(self):
+        todo.add("In first dir")
+        other = tempfile.TemporaryDirectory()
+        self.addCleanup(other.cleanup)
+        os.chdir(other.name)
+        self.assertEqual(todo.list_items(), [])
+        self.assertEqual(todo.add("In second dir"), 1)
+        os.chdir(self.tmpdir)
+        self.assertEqual([i["text"] for i in todo.list_items()], ["In first dir"])
+
+    def test_done_marks_item_done(self):
+        todo.add("Buy milk")
+        todo.add("Walk the dog")
+        self.assertIsNone(todo.done(1))
+        items = todo.list_items()
+        self.assertTrue(items[0]["done"])
+        self.assertFalse(items[1]["done"])
+
+    def test_done_on_already_done_item_is_noop(self):
+        todo.add("Buy milk")
+        todo.done(1)
+        before = todo.list_items()
+        self.assertIsNone(todo.done(1))
+        self.assertEqual(todo.list_items(), before)
+        self.assertTrue(before[0]["done"])
+
+    def test_done_unknown_id_raises_key_error(self):
+        todo.add("Buy milk")
+        with self.assertRaises(KeyError):
+            todo.done(5)
+
+    def test_done_on_empty_list_raises_key_error(self):
+        with self.assertRaises(KeyError):
+            todo.done(1)
+
+
+class CliTests(TempDirTestCase):
+    def run_cli(self, *args):
+        return subprocess.run(
+            [sys.executable, TODO_PY, *args],
+            cwd=self.tmpdir,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_add_prints_added_line(self):
+        result = self.run_cli("add", "Buy milk")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "Added 1: Buy milk\n")
+        self.assertTrue(os.path.exists(os.path.join(self.tmpdir, "todo.json")))
+
+    def test_add_joins_unquoted_words_with_single_spaces(self):
+        result = self.run_cli("add", "Buy", "some", "milk")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "Added 1: Buy some milk\n")
+        self.assertEqual(todo.list_items()[0]["text"], "Buy some milk")
+
+    def test_add_ids_increment(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("add", "Walk the dog")
+        self.assertEqual(result.stdout, "Added 2: Walk the dog\n")
+
+    def test_list_with_no_items(self):
+        result = self.run_cli("list")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "No items.\n")
+
+    def test_list_shows_open_and_done_items(self):
+        self.run_cli("add", "Buy milk")
+        self.run_cli("add", "Walk the dog")
+        self.run_cli("done", "2")
+        result = self.run_cli("list")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(
+            result.stdout.splitlines(),
+            ["1. [ ] Buy milk", "2. [x] Walk the dog"],
+        )
+
+    def test_done_prints_done_line(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("done", "1")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "Done 1: Buy milk\n")
+        self.assertTrue(todo.list_items()[0]["done"])
+
+    def test_done_unknown_id_errors_on_stderr_with_exit_1(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("done", "5")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stderr.strip(), "Error: no item with id 5")
+        self.assertEqual(result.stdout, "")
+
+    def assert_usage_error(self, *args):
+        result = self.run_cli(*args)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertNotEqual(result.stderr.strip(), "")
+        self.assertEqual(result.stdout, "")
+
+    def test_no_command_is_usage_error(self):
+        self.assert_usage_error()
+
+    def test_unknown_command_is_usage_error(self):
+        self.assert_usage_error("frobnicate")
+
+    def test_add_without_text_is_usage_error(self):
+        self.assert_usage_error("add")
+
+    def test_done_without_id_is_usage_error(self):
+        self.assert_usage_error("done")
+
+    def test_done_with_non_integer_id_is_usage_error(self):
+        self.assert_usage_error("done", "abc")
+
+
+if __name__ == "__main__":
+    unittest.main()
