@@ -166,6 +166,17 @@ class FunctionTests(TempDirTestCase):
         self.assertEqual(todo.list_items()[0]["text"], "Buy oat milk")
         self.assertEqual(self.read_json()[0]["text"], "Buy oat milk")
 
+    def test_edit_trims_tabs_and_newlines_at_both_ends(self):
+        todo.add("Buy milk")
+        todo.edit(1, "\t\n Buy oat milk \n\t")
+        self.assertEqual(todo.list_items()[0]["text"], "Buy oat milk")
+        self.assertEqual(self.read_json()[0]["text"], "Buy oat milk")
+
+    def test_edit_keeps_tabs_and_newlines_inside_the_text(self):
+        todo.add("Buy milk")
+        todo.edit(1, "\n Buy\toat\nmilk \t")
+        self.assertEqual(todo.list_items()[0]["text"], "Buy\toat\nmilk")
+
     def test_edit_keeps_spaces_inside_the_text(self):
         todo.add("Buy milk")
         todo.edit(1, "  Buy   oat milk ")
@@ -400,6 +411,20 @@ class CliTests(TempDirTestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "Edited 1: Buy oat milk\n")
         self.assertEqual(self.read_json()[0]["text"], "Buy oat milk")
+
+    def test_edit_trims_tabs_and_newlines_at_both_ends_in_output_and_file(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("edit", "1", "\t\n Buy oat milk \n\t")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "Edited 1: Buy oat milk\n")
+        self.assertEqual(self.read_json()[0]["text"], "Buy oat milk")
+
+    def test_edit_keeps_tabs_and_newlines_inside_the_text(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("edit", "1", "\n Buy\toat\nmilk \t")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "Edited 1: Buy\toat\nmilk\n")
+        self.assertEqual(self.read_json()[0]["text"], "Buy\toat\nmilk")
 
     def test_edit_trims_spaces_around_unquoted_words(self):
         self.run_cli("add", "Buy milk")

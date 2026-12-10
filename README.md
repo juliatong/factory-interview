@@ -40,7 +40,7 @@ No items.
 - `add` takes the item text. Several unquoted words are joined with single spaces.
 - `list` prints one line per item, in id order. With no items it prints `No items.`
 - `done` marks an item done. Marking an item that is already done changes nothing.
-- `edit` replaces the text of an item and prints `Edited <id>: <text>`. Several unquoted words are joined with single spaces, and spaces at the start and end of the new text are removed. The item keeps its id and whether it is done.
+- `edit` replaces the text of an item and prints `Edited <id>: <text>`. Several unquoted words are joined with single spaces, and whitespace (spaces, tabs, newlines) at the start and end of the new text is removed. The item keeps its id and whether it is done.
 - `delete` removes an item, whether or not it is done, and prints `Deleted <id>: <text>`.
 - `clear` removes all done items and prints `Cleared N item(s)`. The text `item(s)` is literal, so it is the same for 0, 1, or more. Items that are not done stay, and keep their ids.
 
