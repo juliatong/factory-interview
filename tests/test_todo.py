@@ -270,12 +270,12 @@ class CliTests(TempDirTestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "Cleared 0 item(s)\n")
 
-    def test_clear_prints_item_for_a_single_removed_item(self):
+    def test_clear_prints_literal_item_s_for_a_single_removed_item(self):
         self.run_cli("add", "Buy milk")
         self.run_cli("done", "1")
         result = self.run_cli("clear")
         self.assertEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, "Cleared 1 item\n")
+        self.assertEqual(result.stdout, "Cleared 1 item(s)\n")
 
     def assert_usage_error(self, *args):
         result = self.run_cli(*args)
