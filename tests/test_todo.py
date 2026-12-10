@@ -186,9 +186,90 @@ class FunctionTests(TempDirTestCase):
             todo.list_items(), [{"id": 1, "text": "Buy milk", "done": True}]
         )
 
+    def test_edit_replaces_text_and_keeps_others(self):
+        todo.add("Buy milk")
+        todo.add("Walk the dog")
+        self.assertIsNone(todo.edit(1, "Buy oat milk"))
+        self.assertEqual(
+            todo.list_items(),
+            [
+                {"id": 1, "text": "Buy oat milk", "done": False},
+                {"id": 2, "text": "Walk the dog", "done": False},
+            ],
+        )
+
+    def test_edit_trims_leading_and_trailing_spaces(self):
+        todo.add("Buy milk")
+        todo.edit(1, "   Buy oat milk  ")
+        self.assertEqual(todo.list_items()[0]["text"], "Buy oat milk")
+        self.assertEqual(self.read_json()[0]["text"], "Buy oat milk")
+
+    def test_edit_trims_tabs_and_newlines_at_both_ends(self):
+        todo.add("Buy milk")
+        todo.edit(1, "\t\n Buy oat milk \n\t")
+        self.assertEqual(todo.list_items()[0]["text"], "Buy oat milk")
+        self.assertEqual(self.read_json()[0]["text"], "Buy oat milk")
+
+    def test_edit_keeps_tabs_and_newlines_inside_the_text(self):
+        todo.add("Buy milk")
+        todo.edit(1, "\n Buy\toat\nmilk \t")
+        self.assertEqual(todo.list_items()[0]["text"], "Buy\toat\nmilk")
+
+    def test_edit_keeps_spaces_inside_the_text(self):
+        todo.add("Buy milk")
+        todo.edit(1, "  Buy   oat milk ")
+        self.assertEqual(todo.list_items()[0]["text"], "Buy   oat milk")
+
+    def test_edit_keeps_done_state(self):
+        todo.add("Buy milk")
+        todo.add("Walk the dog")
+        todo.done(1)
+        todo.edit(1, "Buy oat milk")
+        todo.edit(2, "Walk the cat")
+        self.assertEqual(
+            todo.list_items(),
+            [
+                {"id": 1, "text": "Buy oat milk", "done": True},
+                {"id": 2, "text": "Walk the cat", "done": False},
+            ],
+        )
+
+    def test_edit_is_written_to_file(self):
+        todo.add("Buy milk")
+        todo.edit(1, "Buy oat milk")
+        self.assertEqual(
+            self.read_json(), [{"id": 1, "text": "Buy oat milk", "done": False}]
+        )
+
+    def test_edit_unknown_id_raises_key_error_and_changes_nothing(self):
+        todo.add("Buy milk")
+        with self.assertRaises(KeyError):
+            todo.edit(5, "Buy oat milk")
+        self.assertEqual(
+            todo.list_items(), [{"id": 1, "text": "Buy milk", "done": False}]
+        )
+
+    def test_edit_empty_or_whitespace_only_text_raises_value_error(self):
+        todo.add("Buy milk")
+        todo.done(1)
+        before = self.read_json()
+        for text in ["", "   ", "\t", "\n", " \t\n "]:
+            with self.subTest(text=text):
+                with self.assertRaises(ValueError):
+                    todo.edit(1, text)
+                self.assertEqual(self.read_json(), before)
+        self.assertEqual(
+            todo.list_items(), [{"id": 1, "text": "Buy milk", "done": True}]
+        )
+
     def test_undone_on_empty_list_raises_key_error(self):
         with self.assertRaises(KeyError):
             todo.undone(1)
+
+    def test_edit_on_empty_list_raises_key_error(self):
+        with self.assertRaises(KeyError):
+            todo.edit(1, "Buy milk")
+        self.assertFalse(os.path.exists("todo.json"))
 
     def test_delete_removes_item_and_keeps_others(self):
         todo.add("Buy milk")
@@ -401,6 +482,73 @@ class CliTests(TempDirTestCase):
             todo.list_items(), [{"id": 1, "text": "Buy milk", "done": True}]
         )
 
+    def test_edit_prints_edited_line_and_replaces_text(self):
+        self.run_cli("add", "Buy milk")
+        self.run_cli("add", "Walk the dog")
+        result = self.run_cli("edit", "1", "Buy oat milk")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "Edited 1: Buy oat milk\n")
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(
+            self.run_cli("list").stdout.splitlines(),
+            ["1. [ ] Buy oat milk", "2. [ ] Walk the dog"],
+        )
+
+    def test_edit_joins_unquoted_words_with_single_spaces(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("edit", "1", "Buy", "oat", "milk")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "Edited 1: Buy oat milk\n")
+        self.assertEqual(todo.list_items()[0]["text"], "Buy oat milk")
+
+    def test_edit_trims_leading_and_trailing_spaces_in_output_and_file(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("edit", "1", "   Buy oat milk  ")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "Edited 1: Buy oat milk\n")
+        self.assertEqual(self.read_json()[0]["text"], "Buy oat milk")
+
+    def test_edit_trims_tabs_and_newlines_at_both_ends_in_output_and_file(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("edit", "1", "\t\n Buy oat milk \n\t")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "Edited 1: Buy oat milk\n")
+        self.assertEqual(self.read_json()[0]["text"], "Buy oat milk")
+
+    def test_edit_keeps_tabs_and_newlines_inside_the_text(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("edit", "1", "\n Buy\toat\nmilk \t")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "Edited 1: Buy\toat\nmilk\n")
+        self.assertEqual(self.read_json()[0]["text"], "Buy\toat\nmilk")
+
+    def test_edit_trims_spaces_around_unquoted_words(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("edit", "1", " Buy", "oat", "milk ")
+        self.assertEqual(result.stdout, "Edited 1: Buy oat milk\n")
+        self.assertEqual(self.read_json()[0]["text"], "Buy oat milk")
+
+    def test_edit_keeps_done_state_and_does_not_mark_items_done(self):
+        self.run_cli("add", "Buy milk")
+        self.run_cli("add", "Walk the dog")
+        self.run_cli("done", "2")
+        self.run_cli("edit", "1", "Buy oat milk")
+        self.run_cli("edit", "2", "Walk the cat")
+        self.assertEqual(
+            self.run_cli("list").stdout.splitlines(),
+            ["1. [ ] Buy oat milk", "2. [x] Walk the cat"],
+        )
+
+    def test_edit_unknown_id_errors_on_stderr_with_exit_1(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("edit", "5", "Buy oat milk")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stderr.strip(), "Error: no item with id 5")
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(
+            todo.list_items(), [{"id": 1, "text": "Buy milk", "done": False}]
+        )
+
     def test_delete_prints_deleted_line_and_removes_item(self):
         self.run_cli("add", "Buy milk")
         self.run_cli("add", "Walk the dog")
@@ -485,6 +633,49 @@ class CliTests(TempDirTestCase):
 
     def test_undone_with_non_integer_id_is_usage_error(self):
         self.assert_usage_error("undone", "abc")
+
+    def test_edit_without_id_is_usage_error(self):
+        self.assert_usage_error("edit")
+
+    def test_edit_without_text_is_usage_error(self):
+        self.run_cli("add", "Buy milk")
+        self.assert_usage_error("edit", "1")
+        self.assertEqual(
+            todo.list_items(), [{"id": 1, "text": "Buy milk", "done": False}]
+        )
+
+    def test_edit_with_non_integer_id_is_usage_error(self):
+        self.run_cli("add", "Buy milk")
+        self.assert_usage_error("edit", "abc", "Buy oat milk")
+        self.assertEqual(
+            todo.list_items(), [{"id": 1, "text": "Buy milk", "done": False}]
+        )
+
+    def test_edit_with_empty_text_is_usage_error(self):
+        self.run_cli("add", "Buy milk")
+        self.assert_usage_error("edit", "1", "")
+        self.assertEqual(
+            todo.list_items(), [{"id": 1, "text": "Buy milk", "done": False}]
+        )
+
+    def test_edit_with_whitespace_only_text_is_usage_error(self):
+        self.run_cli("add", "Buy milk")
+        self.assert_usage_error("edit", "1", "   ")
+        self.assert_usage_error("edit", "1", "\t\n")
+        self.assert_usage_error("edit", "1", " ", "\t", "  ")
+        self.assertEqual(
+            todo.list_items(), [{"id": 1, "text": "Buy milk", "done": False}]
+        )
+
+    def test_edit_with_empty_text_shows_edit_usage_and_exits_2(self):
+        self.run_cli("add", "Buy milk")
+        result = self.run_cli("edit", "1", "  ")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("usage: todo.py edit", result.stderr)
+        self.assertIn("text must not be empty", result.stderr)
+
+    def test_edit_with_empty_text_for_unknown_id_is_usage_error(self):
+        self.assert_usage_error("edit", "5", "  ")
 
     def test_delete_without_id_is_usage_error(self):
         self.assert_usage_error("delete")
