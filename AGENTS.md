@@ -50,6 +50,17 @@ These rules apply to every session, including Factory Mission workers and valida
 - Keep each commit to one feature, and run the tests and linters before committing.
 - If a required service, key, or decision is missing, stop and report it instead of working around it.
 
+## Parallel Agent Rules
+
+Several agents may work in this repository at the same time, sharing one checkout. These rules keep their work apart and reviewable.
+
+- Never run `git checkout` or `git switch`, and never edit files, in the main checkout (`/Users/julia/Projects/factory-interview`).
+- Start every task in its own worktree from the latest `main`: `git fetch origin && git worktree add ../factory-interview-<area> -b <area> origin/main`. Work, commit, and push only from that folder.
+- One feature per pull request. Each PR carries its own code, tests, and docs, and must pass the tests on its own.
+- Change only what the task asks. Suggest anything extra in the PR description instead of doing it, and don't edit this file unless the task asks.
+- Open draft pull requests to `main`. `main` is protected: the `test (3.9)` and `test (3.12)` checks must pass and the branch must be up to date with `main`. Run the tests locally before pushing, and fix failures in the same branch.
+- Never review your own PR. A reviewer checks scope (only what the task asked), bugs, and test quality, and posts findings as PR comments.
+- Never merge a pull request. Julia reviews and merges.
 ## Security & Configuration Tips
 
 - Never commit secrets. Keep local values in an untracked `.env` file and commit a `.env.example` that lists the required keys.
