@@ -1,5 +1,7 @@
 """A tiny to-do list: functions plus a command-line interface."""
 
+from __future__ import annotations
+
 import argparse
 import json
 import os
