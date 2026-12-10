@@ -283,7 +283,7 @@ class FunctionTests(TempDirTestCase):
         todo.add("Write report")
         todo.done(1)
         todo.done(3)
-        self.assertEqual(todo.count(), (2, 1))
+        self.assertEqual(todo.count(), (2, 1), "expected (open, done)")
 
     def test_count_does_not_change_the_file(self):
         todo.add("Buy milk")
