@@ -65,6 +65,16 @@ def delete(item_id: int) -> None:
     _save(remaining)
 
 
+def clear() -> int:
+    """Remove all done items and return how many were removed."""
+    items = _load()
+    kept = [item for item in items if not item["done"]]
+    removed = len(items) - len(kept)
+    if removed:
+        _save(kept)
+    return removed
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="todo.py")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -75,6 +85,7 @@ def _build_parser() -> argparse.ArgumentParser:
     done_parser.add_argument("id", type=int)
     delete_parser = commands.add_parser("delete", help="delete an item")
     delete_parser.add_argument("id", type=int)
+    commands.add_parser("clear", help="remove all done items")
     return parser
 
 
@@ -98,6 +109,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Error: no item with id {args.id}", file=sys.stderr)
             return 1
         print(f"Deleted {args.id}: {text}")
+    elif args.command == "clear":
+        print(f"Cleared {clear()} item(s)")
     else:
         try:
             done(args.id)
