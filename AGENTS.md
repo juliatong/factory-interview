@@ -4,16 +4,17 @@ A tiny to-do list CLI in Python 3, standard library only. Keep this file current
 
 ## Project Structure & Module Organization
 
-- `todo.py`: the app, both the functions (`add`, `list_items`, `done`) and the CLI.
+- `todo.py`: the app, both the functions (`add`, `list_items`, `done`, `undone`, `delete`, `clear`) and the CLI.
 - `tests/test_todo.py`: automated tests (`unittest`).
 - `README.md`: usage and how to run the tests.
+- `.github/workflows/tests.yml`: CI that runs the tests on Python 3.9 and 3.12.
 
 The app stores its data in `todo.json` in the current directory (gitignored).
 
 ## Build, Test, and Development Commands
 
-- Install: none. The app uses only the Python 3 standard library.
-- Run: `python3 todo.py <command>` (`add "text"`, `list`, `done <id>`).
+- Install: none. The app uses only the Python 3 standard library. Python 3.9 is the oldest supported version.
+- Run: `python3 todo.py <command>` (`add "text"`, `list`, `done <id>`, `undone <id>`, `delete <id>`, `clear`).
 - Build: none.
 - Test: `python3 -m unittest discover -s tests`.
 - Lint: no linter is installed. Follow PEP 8.
@@ -61,6 +62,7 @@ Several agents may work in this repository at the same time, sharing one checkou
 - Open draft pull requests to `main`. `main` is protected: the `test (3.9)` and `test (3.12)` checks must pass and the branch must be up to date with `main`. Run the tests locally before pushing, and fix failures in the same branch.
 - Never review your own PR. A reviewer checks scope (only what the task asked), bugs, and test quality, and posts findings as PR comments.
 - Never merge a pull request. Julia reviews and merges.
+
 ## Security & Configuration Tips
 
 - Never commit secrets. Keep local values in an untracked `.env` file and commit a `.env.example` that lists the required keys.
