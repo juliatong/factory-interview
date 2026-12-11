@@ -496,5 +496,173 @@ class CliTests(TempDirTestCase):
         self.assert_usage_error("clear", "1")
 
 
+FIXTURES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
+
+
+def copy_fixture(name, directory):
+    """Copy a fixture to todo.json in `directory` and return its bytes."""
+    with open(os.path.join(FIXTURES_DIR, name), "rb") as f:
+        data = f.read()
+    with open(os.path.join(directory, "todo.json"), "wb") as f:
+        f.write(data)
+    return data
+
+
+class LegacyDataTests(TempDirTestCase):
+    """Pin how today's code handles todo.json files written by hand or by older versions."""
+
+    def use_fixture(self, name):
+        return copy_fixture(name, self.tmpdir)
+
+    def file_bytes(self):
+        with open(os.path.join(self.tmpdir, "todo.json"), "rb") as f:
+            return f.read()
+
+    def run_cli(self, *args):
+        return subprocess.run(
+            [sys.executable, TODO_PY, *args],
+            cwd=self.tmpdir,
+            capture_output=True,
+            encoding="utf-8",
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        )
+
+    def assert_cli_fails_and_file_unchanged(self, fixture, *commands):
+        for command in commands:
+            with self.subTest(command=command):
+                before = self.use_fixture(fixture)
+                result = self.run_cli(*command)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertEqual(self.file_bytes(), before)
+
+    def test_done_stored_as_int_keeps_its_meaning(self):
+        self.use_fixture("done_as_int.json")
+        items = todo.list_items()
+        self.assertEqual(
+            items,
+            [
+                {"id": 1, "text": "Buy milk", "done": True},
+                {"id": 2, "text": "Walk the dog", "done": False},
+            ],
+        )
+        for item in items:
+            self.assertIs(type(item["done"]), bool)
+        self.assertEqual(
+            self.run_cli("list").stdout.splitlines(),
+            ["1. [x] Buy milk", "2. [ ] Walk the dog"],
+        )
+
+    def test_done_stored_as_string_false_is_shown_as_done(self):
+        self.use_fixture("done_as_string_false.json")
+        self.assertIs(todo.list_items()[0]["done"], True)
+        self.assertEqual(self.run_cli("list").stdout, "1. [x] Buy milk\n")
+
+    def test_extra_keys_are_kept_on_disk_but_not_returned(self):
+        self.use_fixture("extra_keys.json")
+        todo.done(1)
+        self.assertEqual(
+            self.read_json(),
+            [
+                {
+                    "id": 1,
+                    "text": "Buy milk",
+                    "done": True,
+                    "priority": "high",
+                    "tags": ["home"],
+                },
+                {"id": 2, "text": "Walk the dog", "done": False},
+            ],
+        )
+        self.assertEqual(
+            todo.list_items(),
+            [
+                {"id": 1, "text": "Buy milk", "done": True},
+                {"id": 2, "text": "Walk the dog", "done": False},
+            ],
+        )
+
+    def test_non_ascii_text_is_returned_exactly(self):
+        self.use_fixture("unicode.json")
+        self.assertEqual(todo.list_items()[0]["text"], "Café 🍵 日本")
+        self.assertEqual(self.run_cli("list").stdout, "1. [ ] Café 🍵 日本\n")
+
+    def test_null_text_is_returned_as_none(self):
+        self.use_fixture("null_text.json")
+        self.assertIsNone(todo.list_items()[0]["text"])
+        self.assertEqual(self.run_cli("list").stdout, "1. [ ] None\n")
+
+    def test_empty_file_fails_and_is_left_unchanged(self):
+        self.assert_cli_fails_and_file_unchanged(
+            "empty.json", ("list",), ("add", "New")
+        )
+
+    def test_corrupt_file_fails_and_is_left_unchanged(self):
+        self.assert_cli_fails_and_file_unchanged(
+            "corrupt.json", ("list",), ("add", "New")
+        )
+
+    def test_top_level_object_fails_and_is_left_unchanged(self):
+        self.assert_cli_fails_and_file_unchanged(
+            "top_level_object.json", ("list",), ("add", "New")
+        )
+
+    def test_item_missing_done_fails_list_and_is_left_unchanged(self):
+        self.assert_cli_fails_and_file_unchanged("missing_done.json", ("list",))
+
+    def test_string_id_fails_add_and_is_left_unchanged(self):
+        self.assert_cli_fails_and_file_unchanged("string_id.json", ("add", "New"))
+
+
+class JsonFormatTests(TempDirTestCase):
+    """Pin the exact bytes of todo.json, which other tools and older versions read."""
+
+    def file_bytes(self):
+        with open(os.path.join(self.tmpdir, "todo.json"), "rb") as f:
+            return f.read()
+
+    def test_file_bytes_after_add_and_done(self):
+        todo.add("Buy milk")
+        todo.add("Café 🍵")
+        todo.done(1)
+        self.assertEqual(
+            self.file_bytes(),
+            b"[\n"
+            b"  {\n"
+            b'    "id": 1,\n'
+            b'    "text": "Buy milk",\n'
+            b'    "done": true\n'
+            b"  },\n"
+            b"  {\n"
+            b'    "id": 2,\n'
+            b'    "text": "Caf\\u00e9 \\ud83c\\udf75",\n'
+            b'    "done": false\n'
+            b"  }\n"
+            b"]",
+        )
+
+    def test_extra_keys_keep_their_place_after_a_change(self):
+        copy_fixture("extra_keys.json", self.tmpdir)
+        todo.done(2)
+        self.assertEqual(
+            self.file_bytes(),
+            b"[\n"
+            b"  {\n"
+            b'    "id": 1,\n'
+            b'    "text": "Buy milk",\n'
+            b'    "done": false,\n'
+            b'    "priority": "high",\n'
+            b'    "tags": [\n'
+            b'      "home"\n'
+            b"    ]\n"
+            b"  },\n"
+            b"  {\n"
+            b'    "id": 2,\n'
+            b'    "text": "Walk the dog",\n'
+            b'    "done": true\n'
+            b"  }\n"
+            b"]",
+        )
+
 if __name__ == "__main__":
     unittest.main()
